@@ -5,3 +5,5 @@ __pycache__/
 *.log
 memory.json
 planning.png
+*.wav
+*.mp4

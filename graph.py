@@ -81,7 +81,7 @@ def supervisor(state):
 
 def route(state):
     nodes = ["planning"]
-    if any(w in state["request"].lower() for w in ["document", "support", "information", "bilan"]):
+    if any(w in state["request"].lower() for w in ["document", "support", "information", "bilan", "report", "teaching", "course"]):
         nodes.append("document")
     if state.get("image"):
         nodes.append("ocr")
