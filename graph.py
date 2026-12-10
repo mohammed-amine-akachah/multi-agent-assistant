@@ -1,4 +1,4 @@
-import json
+﻿import json
 import logging
 import operator
 import re
@@ -30,6 +30,7 @@ class State(TypedDict):
     session_id: str
     request: str
     image: str | None
+    query: str | None
     unavailable: list
     tasks: Annotated[dict, merge]
     results: Annotated[dict, merge]
@@ -90,7 +91,7 @@ def route(state):
 
 
 def document_agent(state):
-    passages = rechercher_documents.invoke({"requete": "volume horaire agentique"})
+    passages = rechercher_documents.invoke({"requete": state.get("query") or "volume horaire agentique"})
     found = passages != "aucun passage"
     return result("T-doc", "Document Agent", passages, "module documents" if found else "none",
                   "done" if found else "not_found")
@@ -124,7 +125,7 @@ def compare_slots(ocr_slots):
     rows = []
     for s in schedule:
         o = next((x for x in ocr_slots if x["course"] == s["course"] and x["day"] == s["day"]), None)
-        row = {"item": f"{s['course']} - {s['day']}", "tp8": [s["start"], s["end"]], "tp8_source": "structured base (TP 8)"}
+        row = {"item": f"{s['course']} - {s['day']}", "base": [s["start"], s["end"]], "base_source": "structured base"}
         if o is None:
             row["decision"] = "missing in OCR - manual check"
         else:
@@ -132,7 +133,7 @@ def compare_slots(ocr_slots):
             row["ocr_source"] = "image/OCR (provisional)"
             if o.get("uncertain") or None in row["ocr"]:
                 row["decision"] = f"unknown in OCR ({o.get('uncertain')}) - manual check"
-            elif row["ocr"] != row["tp8"]:
+            elif row["ocr"] != row["base"]:
                 row["decision"] = "divergence - human validation required"
             else:
                 row["decision"] = "match"
@@ -145,9 +146,9 @@ def compare_documents(doc_text, hours):
     if not m or not hours:
         return []
     doc_hours = int(m.group(1)) * int(m.group(2))
-    tp8 = hours["hours"]["AI Agentic"]
-    decision = "match" if doc_hours == tp8 else "divergence - human validation required"
-    return [{"item": "AI Agentic - hours", "tp8": tp8, "tp8_source": "structured base (TP 8)",
+    base = hours["hours"]["AI Agentic"]
+    decision = "match" if doc_hours == base else "divergence - human validation required"
+    return [{"item": "AI Agentic - hours", "base": base, "base_source": "structured base",
              "document": doc_hours, "document_source": "descriptif_module.txt", "decision": decision}]
 
 
@@ -224,10 +225,10 @@ def save_memory(final):
     log.info("Persistent memory saved (summary only)")
 
 
-def run(request, image=None, unavailable=None):
+def run(request, image=None, unavailable=None, query=None):
     sid = str(uuid.uuid4())[:8]
     log.info("Start session %s: %s", sid, request)
-    final = build().invoke({"session_id": sid, "request": request, "image": image, "unavailable": unavailable or [],
+    final = build().invoke({"session_id": sid, "request": request, "image": image, "query": query, "unavailable": unavailable or [],
                             "tasks": {}, "results": {}, "trace": [], "messages": []},
                            config={"configurable": {"thread_id": sid}})
     for t, s in final["tasks"].items():
