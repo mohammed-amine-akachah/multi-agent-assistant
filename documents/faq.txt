@@ -1,0 +1,7 @@
+﻿FAQ
+Q : Puis-je rendre un TP en retard ?
+R : Oui, avec une pénalité de 2 points par jour de retard.
+Q : Les documents de cours sont-ils autorisés à l'examen ?
+R : Non, aucun document n'est autorisé à l'examen final.
+Q : Qui contacter pour une question administrative ?
+R : Le secrétariat du master, secretariat@example.org.

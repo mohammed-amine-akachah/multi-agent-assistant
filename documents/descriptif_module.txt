@@ -1,0 +1,6 @@
+﻿DESCRIPTIF DU MODULE - Intelligence Artificielle Agentique
+Public : étudiants de Master en informatique.
+Objectifs : comprendre les agents IA, le prompt engineering, la gestion du contexte et les outils.
+Volume horaire : 12 séances de 2 heures.
+Évaluation : 40 % contrôle continu (TP), 60 % examen final.
+Responsable du module : Mme Exemple (responsable@example.org).

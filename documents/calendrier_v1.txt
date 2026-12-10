@@ -1,0 +1,6 @@
+﻿VERSION 1 - publiée le 1er novembre 2026
+CALENDRIER
+Séance 1 : lundi 11 janvier 2027, 10h-12h, salle A12 : introduction aux agents.
+Séance 2 : lundi 18 janvier 2027, 10h-12h, salle A12 : prompt engineering.
+Séance 3 : lundi 25 janvier 2027, 10h-12h, salle B03 : gestion du contexte.
+Examen final : lundi 8 février 2027, 9h-11h, amphi 1.
