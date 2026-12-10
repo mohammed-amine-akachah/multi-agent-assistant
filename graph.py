@@ -1,16 +1,18 @@
 import json
 import logging
 import operator
+import re
 import uuid
 from typing import Annotated, TypedDict
 
 from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.memory import MemorySaver
 
-from tools import course_search, calculator, schedule_checker, report_generator
+from tools import course_search, calculator, schedule_checker, report_generator, schedule
 from search_tool import rechercher_documents
 from contract_net import award
 from messages import message, reply
+from ocr import extract_schedule
 
 log = logging.getLogger(__name__)
 
@@ -109,12 +111,61 @@ def planning_agent(state):
 
 
 def ocr_agent(state):
-    return result("T-ocr", "Multimodal / OCR Agent", None, "image", "not_implemented")
+    try:
+        data = extract_schedule(state["image"])
+    except Exception as e:
+        log.exception("OCR failed")
+        return result("T-ocr", "Multimodal / OCR Agent", {"error": str(e)}, state["image"], "error")
+    data["source"] = f"{state['image']} (provisional schedule, not validated)"
+    return result("T-ocr", "Multimodal / OCR Agent", data, data["source"])
+
+
+def compare_slots(ocr_slots):
+    rows = []
+    for s in schedule:
+        o = next((x for x in ocr_slots if x["course"] == s["course"] and x["day"] == s["day"]), None)
+        row = {"item": f"{s['course']} - {s['day']}", "tp8": [s["start"], s["end"]], "tp8_source": "structured base (TP 8)"}
+        if o is None:
+            row["decision"] = "missing in OCR - manual check"
+        else:
+            row["ocr"] = [o["start"], o["end"]]
+            row["ocr_source"] = "image/OCR (provisional)"
+            if o.get("uncertain") or None in row["ocr"]:
+                row["decision"] = f"unknown in OCR ({o.get('uncertain')}) - manual check"
+            elif row["ocr"] != row["tp8"]:
+                row["decision"] = "divergence - human validation required"
+            else:
+                row["decision"] = "match"
+        rows.append(row)
+    return rows
+
+
+def compare_documents(doc_text, hours):
+    m = re.search(r"(\d+) séances de (\d+) heures", doc_text or "")
+    if not m or not hours:
+        return []
+    doc_hours = int(m.group(1)) * int(m.group(2))
+    tp8 = hours["hours"]["AI Agentic"]
+    decision = "match" if doc_hours == tp8 else "divergence - human validation required"
+    return [{"item": "AI Agentic - hours", "tp8": tp8, "tp8_source": "structured base (TP 8)",
+             "document": doc_hours, "document_source": "descriptif_module.txt", "decision": decision}]
 
 
 def validation_agent(results):
+    log.info("Validation Agent: late fusion of sources")
     incomplete = [t for t, r in results.items() if r["status"] != "done"]
-    return {"incomplete": incomplete}
+    ocr = results.get("T-ocr", {}).get("data") or {}
+    divergences = compare_slots(ocr.get("slots", [])) if ocr.get("slots") else []
+    divergences += compare_documents(results.get("T-doc", {}).get("data"), results.get("T-hours", {}).get("data"))
+    pending = [d["item"] for d in divergences if d["decision"] != "match"]
+    for d in divergences:
+        log.info("Comparison: %s", d)
+    return {"fusion": "late (each source analysed by its agent, compared at decision level)",
+            "incomplete": incomplete,
+            "conflicts_structured": results.get("T-conflicts", {}).get("data"),
+            "divergences": divergences,
+            "pending_human_validation": pending,
+            "official_schedule_modified": False}
 
 
 def consolidate(state):
@@ -130,12 +181,19 @@ def consolidate(state):
 
 def reporter(state):
     r = state["results"]
+    v = r["T-validation"]["data"]
+    ocr = r.get("T-ocr", {}).get("data") or {}
     report = report_generator({
         "session": state["session_id"],
+        "request": state["request"],
+        "agents": sorted({t["agent"] for t in state["tasks"].values() if t["agent"]}),
         "hours": r.get("T-hours", {}).get("data"),
-        "conflicts": r.get("T-conflicts", {}).get("data"),
-        "documents": r.get("T-doc", {}).get("data"),
-        "validation": r["T-validation"]["data"],
+        "conflicts (structured source)": v["conflicts_structured"],
+        "OCR slots (provisional)": ocr.get("slots"),
+        "divergences between sources": v["divergences"],
+        "incomplete or failed tasks": v["incomplete"],
+        "awaiting human approval": v["pending_human_validation"],
+        "official schedule modified": v["official_schedule_modified"],
     })["report"]
     return {"results": {"T-report": {"status": "done", "evidence": "Report_Generator", "data": report}},
             "tasks": {"T-report": {"agent": "Reporter Agent", "status": "done"}}}
