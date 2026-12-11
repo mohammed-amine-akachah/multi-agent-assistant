@@ -55,3 +55,7 @@ Place a scanned schedule as `planning.png` (and a short `video.mp4`) at the proj
 ## Result
 
 Hours: 18 h + 16 h + 15 h = 49 h. Monday conflict detected between two courses. Divergences between the structured schedule, the documents and the scanned schedule are reported with their source and wait for human validation.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
